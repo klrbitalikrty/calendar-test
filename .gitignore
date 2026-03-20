@@ -1,0 +1,26 @@
+node_modules/
+
+# Env files (secrets / local config)
+.env
+*.env
+!*.env.example
+
+# Generated HTML output
+results*.html
+
+# Logs
+*.log
+npm-debug.log*
+pnpm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Coverage / caches
+coverage/
+.nyc_output/
+.cache/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
