@@ -4,19 +4,15 @@ class SearchModel {
   }
 
   getPrices() {
-    const set = new Set();
-    return this.items.map((item) => {
-      if (set.has(item.price.currency)) {
-        return null;
-      }
-      set.add(item.price.currency);
-
-      return {
-        id: item.id,
-        price: item.price.value,
-        currency: item.price.currency,
-      };
-    });
+    return this.items
+      .filter((item) => item?.price)
+      .map((item) => {
+        return {
+          id: item.id,
+          price: item.price.value,
+          currency: item.price.currency,
+        };
+      });
   }
 
   getLowestPrice() {

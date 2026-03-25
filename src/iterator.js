@@ -44,13 +44,19 @@ class Iterator {
       date_to: dateTo,
       source: "trip-index",
     });
-    const days_to_check = 12;
-    const step_days = 3;
+    const iterations = this._resolvePositiveInt(
+      this.config.getOption("iterations", 12),
+      12
+    );
+    const step_days = this._resolvePositiveInt(
+      this.config.getOption("day-step", 3),
+      3
+    );
 
     const start_day = new Date(dateFrom.getTime());
     start_day.setDate(start_day.getDate() + 1);
 
-    for (let i = 0; i < days_to_check; i++) {
+    for (let i = 0; i < iterations; i++) {
       const day = new Date(start_day.getTime());
       day.setDate(day.getDate() + i * step_days);
 
@@ -62,55 +68,99 @@ class Iterator {
   }
 
   async _checkDate(priceCalendar, day, cityPair) {
-    const dayString = format(day, "yyyy-MM-dd");
-    const priceItem = priceCalendar.getForDate(dayString);
+    const day_string = format(day, "yyyy-MM-dd");
+    const price_item = priceCalendar.getForDate(day_string);
     const search = await this.coreApi.search({
       origin_city_id: cityPair.origin_city_id,
       destination_city_id: cityPair.destination_city_id,
-      date: dayString,
+      date: day_string,
     });
 
     const core_prices = search.getPrices();
-    const core_has_price = core_prices.some((p) => {
-      const price_num = Number(p?.price);
+    const core_has_price = core_prices.some((item) => {
+      const price_num = Number(item?.price);
       return Number.isFinite(price_num);
     });
-
-    let lowest_price = null;
-    if (core_has_price) {
-      const min_price = core_prices.reduce((acc, p) => {
-        const price_num = Number(p?.price);
-        if (!Number.isFinite(price_num)) return acc;
-        return Math.min(acc, price_num);
-      }, Infinity);
-
-      lowest_price = Number.isFinite(min_price) ? min_price : null;
-    }
-
-    const calendar_price_num = Number(priceItem?.price);
+    const lowest_price = this._resolveLowestPrice(core_prices, core_has_price);
+    const calendar_price_num = Number(price_item?.price);
     const calendar_has_price = Number.isFinite(calendar_price_num);
+    const result_meta = this._buildResultMeta(
+      cityPair,
+      price_item,
+      priceCalendar,
+      core_prices
+    );
 
     if (!calendar_has_price && !core_has_price) {
-      const result = new CompareResultModel(true, true, dayString);
+      const result = new CompareResultModel(true, true, day_string);
       result.calendarPrice = null;
       result.lowestPrice = null;
       result.name = cityPair.name ?? null;
       result.corePrices = [];
-      return result;
+      return this._applyResultMeta(result, result_meta);
     }
 
     if (!calendar_has_price || !core_has_price) {
-      const result = new CompareResultModel(false, false, dayString);
-      result.calendarPrice = calendar_has_price ? priceItem.price : null;
+      const result = new CompareResultModel(false, false, day_string);
+      result.calendarPrice = calendar_has_price ? price_item.price : null;
       result.lowestPrice = core_has_price ? lowest_price : null;
       result.name = cityPair.name ?? search.getName();
       result.corePrices = core_prices;
-      return result;
+      return this._applyResultMeta(result, result_meta);
     }
 
-    const result = PriceCompare.compare(search, priceItem);
+    const result = PriceCompare.compare(search, price_item);
     result.name = cityPair.name ?? result.name;
+    return this._applyResultMeta(result, result_meta);
+  }
+
+  _resolveLowestPrice(core_prices, core_has_price) {
+    if (!core_has_price) {
+      return null;
+    }
+
+    const min_price = core_prices.reduce((acc, item) => {
+      const price_num = Number(item?.price);
+      if (!Number.isFinite(price_num)) return acc;
+      return Math.min(acc, price_num);
+    }, Infinity);
+
+    return Number.isFinite(min_price) ? min_price : null;
+  }
+
+  _buildResultMeta(cityPair, price_item, price_calendar, core_prices) {
+    return {
+      routeKey: cityPair?.key ?? null,
+      originCityId: cityPair?.origin_city_id ?? null,
+      destinationCityId: cityPair?.destination_city_id ?? null,
+      calendarCurrency: price_item?.currency ?? price_calendar?.currency ?? null,
+      calendarResultId: price_item?.id ?? null,
+      coreResultsCount: core_prices.filter((item) => item).length,
+    };
+  }
+
+  _applyResultMeta(result, result_meta) {
+    result.routeKey = result_meta.routeKey;
+    result.originCityId = result_meta.originCityId;
+    result.destinationCityId = result_meta.destinationCityId;
+    result.calendarCurrency = result_meta.calendarCurrency;
+    result.calendarResultId = result_meta.calendarResultId;
+    result.coreResultsCount = result_meta.coreResultsCount;
     return result;
+  }
+
+  _resolvePositiveInt(value, fallback) {
+    const num = Number(value);
+    if (!Number.isFinite(num)) {
+      return fallback;
+    }
+
+    const normalized = Math.floor(num);
+    if (normalized < 1) {
+      return fallback;
+    }
+
+    return normalized;
   }
 }
 

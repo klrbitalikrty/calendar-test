@@ -2,7 +2,11 @@ const dotenv = require("dotenv");
 const { join } = require("path");
 const { cwd } = require("process");
 const commandLineArgs = require("command-line-args");
-const options = commandLineArgs([{ name: "key", alias: "k", type: String }]);
+const options = commandLineArgs([
+  { name: "key", alias: "k", type: String },
+  { name: "iterations", type: Number },
+  { name: "day-step", type: Number },
+]);
 
 class Config {
   pairsConfig = null;
