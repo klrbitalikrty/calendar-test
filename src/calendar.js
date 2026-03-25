@@ -5,8 +5,13 @@ const { Config } = require("./config");
 const { Iterator } = require("./iterator");
 const { MsApi } = require("./ms-api");
 const { CoreApi } = require("./core-api");
-
-const { render_results_to_html } = require("./render-results");
+const { ResultsModel } = require("./models/results.model");
+const { render_route_detail_page } = require("./render-route-detail");
+const { render_index_page } = require("./render-index");
+const {
+  group_results_by_route_key,
+  sanitize_route_filename,
+} = require("./utils/route-utils");
 
 class CalendarPrices {
   _ms_api = null;
@@ -24,14 +29,48 @@ class CalendarPrices {
     const results = key ? await iterator.iterateByKey(key) : null;
     const results_model = results ? results : await iterator.iterateAll();
 
-    const output_file = key ? `results_${key}.html` : "results.html";
-    const output_path = path.resolve(__dirname, "..", output_file);
-    const output_title = key
-      ? `Calendar prices results (${key})`
-      : "Calendar prices results";
+    const package_root = path.resolve(__dirname, "..");
+    const output_dir = path.join(package_root, "output");
+    const routes_dir = path.join(output_dir, "routes");
 
-    const html = render_results_to_html(results_model, output_title);
-    fs.writeFileSync(output_path, html, "utf8");
+    if (key) {
+      const compare_results = results_model.get_valid_results();
+      const output_title = `Calendar prices results (${key})`;
+      const html = render_route_detail_page({
+        compare_results,
+        output_title,
+        back_href: null,
+      });
+      const output_path = path.join(package_root, `results_${key}.html`);
+      fs.writeFileSync(output_path, html, "utf8");
+      return;
+    }
+
+    fs.mkdirSync(routes_dir, { recursive: true });
+
+    const compare_results = results_model.get_valid_results();
+    const grouped = group_results_by_route_key(compare_results);
+
+    const index_html = render_index_page(results_model, grouped);
+    fs.writeFileSync(path.join(output_dir, "index.html"), index_html, "utf8");
+
+    for (const [route_key, route_results] of grouped) {
+      const sorted = [...route_results].sort((a, b) =>
+        String(a?.day ?? "").localeCompare(String(b?.day ?? "")),
+      );
+      const sub_model = new ResultsModel(sorted);
+      const route_name = sorted[0]?.name || route_key;
+      const output_title = `${route_name} (${route_key})`;
+      const html = render_route_detail_page({
+        compare_results: sorted,
+        output_title,
+        qual_any_stats: sub_model.get_qual_any_stats(),
+        qual_lowest_stats: sub_model.get_qual_lowest_stats(),
+        back_href: "../index.html",
+      });
+      const file_name = `${sanitize_route_filename(route_key)}.html`;
+      fs.writeFileSync(path.join(routes_dir, file_name), html, "utf8");
+    }
   }
 
   async _init() {

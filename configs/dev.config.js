@@ -45,7 +45,7 @@ const devConfig = {
     {
       origin_city_id: "0467245e-a6f9-427a-ad60-787d7bdd1bb1",
       destination_city_id: "6e166480-5519-47f7-93bc-a1ba65a38e48",
-      key: "kharkiv-kyiv",
+      key: "kharkiv-kyiv-2",
       name: "Харків - Київ",
     },
   ],

@@ -9,8 +9,11 @@
 and generates an HTML report with comparison quality metrics.
 
 Main output:
-- `results.html` for full run
-- `results_<key>.html` for single route run (`--key`)
+- full run (no `--key`): `output/index.html` (список маршрутів зі статистикою) та
+  `output/routes/<key>.html` (деталі по днях для кожного унікального `key`)
+- single route (`--key` / `-k`): один файл `results_<key>.html` у корені пакета
+
+У `configs/*.config.js` поле `key` у кожної пари має бути **унікальним** (воно ж потрапляє в `routeKey` і в ім’я файлу).
 
 ## Tech Stack
 
@@ -31,8 +34,9 @@ Startup flow:
 4. run:
    - `iterateByKey(key)` when `--key/-k` provided
    - otherwise `iterateAll()`
-5. render HTML via `render_results_to_html`
-6. write output file to repository root
+5. render HTML (`render_index_page` + `render_route_detail_page`, або для
+   `--key` лише детальна сторінка)
+6. write files: `output/` (+ `results_<key>.html` при `--key`)
 
 NPM scripts:
 - `pnpm start` -> `node src/calendar.js`
@@ -119,11 +123,11 @@ Comparison logic:
 ### 4) Aggregate and render
 
 - aggregate model: `src/models/results.model.js`
-- renderer: `src/render-results.js`
-  - prioritizes rows in output: red -> yellow -> normal
-  - renders metrics:
-    - Any match percent
-    - Lowest match percent
+- grouping / кольори рядків: `src/utils/route-utils.js` (`get_result_row_bucket`)
+- index (список маршрутів): `src/render-index.js`
+- детальна таблиця по днях: `src/render-route-detail.js`
+- сумісний враппер: `src/render-results.js` (`render_results_to_html`)
+- на детальних сторінках рядки відсортовані за датою (`day`) зростання
 
 ## File Map (Where To Edit)
 
@@ -131,7 +135,8 @@ Comparison logic:
 - iteration strategy: `src/iterator.js`
 - MS transport: `src/ms-api.js`
 - Core transport: `src/core-api.js`
-- report HTML/layout: `src/render-results.js`
+- report HTML: `src/render-index.js`, `src/render-route-detail.js`,
+  `src/render-html-shared.js`, `src/render-results.js`
 - metrics aggregation: `src/models/results.model.js`
 - route datasets: `configs/*.config.js`
 - environment: `dev.env`, `prod.env`
@@ -140,8 +145,8 @@ Comparison logic:
 
 - `SearchModel.getPrices()` may return `null` entries for duplicate
   currencies; downstream code already guards for this.
-- `configs/*.config.js` currently may contain duplicate `key` values.
-  `iterateByKey` picks first matching pair.
+- `iterateByKey` шукає перший збіг по `key`; дублікати `key` у конфігу
+  неприпустимі для багатосторінкового звіту.
 - `currency` is sent to calendar API, but iterator does not explicitly
   pass it; backend currently tolerates it.
 - `configs/.config.js` exists and can be used when `MOD` is empty
@@ -154,10 +159,13 @@ When changing behavior, keep this order:
 2. update business flow (`src/iterator.js`)
 3. update API clients (`src/ms-api.js`, `src/core-api.js`) only for
    transport changes
-4. update output (`src/render-results.js`) last
+4. update output (`src/render-index.js`, `src/render-route-detail.js`,
+   `src/render-results.js`) last
 
 Before finishing:
-1. run `pnpm start:dev -- --key <existing-key>`
-2. confirm HTML output file is generated and opens
+1. run `pnpm start:dev -- --key <existing-key>` і перевірити
+   `results_<key>.html`
+2. або повний прогін без `--key` і перевірити `output/index.html` та
+   `output/routes/*.html`
 3. validate rendered metrics/columns for changed fields
 
