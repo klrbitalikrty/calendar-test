@@ -15,6 +15,7 @@ const INDEX_EXTRA_STYLES = `
     .col-num { text-align: right; white-space: nowrap; }
     .col-link { white-space: nowrap; }
     .col-name { min-width: 180px; }
+    .col-uniq-route-ids { min-width: 220px; }
 `;
 
 function _sort_route_entries(map) {
@@ -56,10 +57,26 @@ function render_index_page(results_model, grouped_by_route) {
     const route_name = sorted_route[0]?.name ?? route_key;
     const file_slug = sanitize_route_filename(route_key);
     const detail_href = `routes/${file_slug}.html`;
+    const uniq_route_ids = Array.from(
+      new Set(
+        sorted_route.flatMap((result) => {
+          const core_prices = Array.isArray(result?.corePrices)
+            ? result.corePrices
+            : [];
+          return core_prices
+            .map((price) => price?.uniq_route_id ?? null)
+            .filter((id) => id !== null);
+        }),
+      ),
+    );
+    const uniq_route_ids_text = uniq_route_ids.length
+      ? uniq_route_ids.join(", ")
+      : "—";
 
     route_rows.push(`<tr>
 <td class="col-name">${escape_html(route_name)}</td>
 <td>${escape_html(route_key)}</td>
+<td class="col-uniq-route-ids">${escape_html(uniq_route_ids_text)}</td>
 <td class="col-num">${escape_html(sorted_route.length)}</td>
 <td class="col-num">${escape_html(buckets.normal)}</td>
 <td class="col-num">${escape_html(buckets.yellow)}</td>
@@ -115,6 +132,7 @@ ${INDEX_EXTRA_STYLES}
       <tr>
         <th class="col-name">Маршрут</th>
         <th>Key</th>
+        <th class="col-uniq-route-ids">Core uniq route ids</th>
         <th class="col-num">Днів</th>
         <th class="col-num">Норма</th>
         <th class="col-num">Жовтий</th>

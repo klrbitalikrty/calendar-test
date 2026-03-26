@@ -6,6 +6,7 @@ const options = commandLineArgs([
   { name: "key", alias: "k", type: String },
   { name: "iterations", type: Number },
   { name: "day-step", type: Number },
+  { name: "clear-cache", type: Boolean },
 ]);
 
 class Config {
@@ -29,7 +30,8 @@ class Config {
   }
 
   getOption(key, defaultValue = null) {
-    return options[key] || defaultValue;
+    const value = options[key];
+    return value !== undefined ? value : defaultValue;
   }
 
   getPairs() {

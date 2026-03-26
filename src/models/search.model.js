@@ -3,6 +3,19 @@ class SearchModel {
     this.items = items;
   }
 
+  _resolve_uniq_route_id(item) {
+    if (item?.uniq_route_id !== undefined && item?.uniq_route_id !== null) {
+      return item.uniq_route_id;
+    }
+    if (item?.route_id !== undefined && item?.route_id !== null) {
+      return item.route_id;
+    }
+    const nested_route_id = item?.routes?.[0]?.route?.id;
+    return nested_route_id !== undefined && nested_route_id !== null
+      ? nested_route_id
+      : null;
+  }
+
   getPrices() {
     return this.items
       .filter((item) => item?.price)
@@ -11,6 +24,7 @@ class SearchModel {
           id: item.id,
           price: item.price.value,
           currency: item.price.currency,
+          uniq_route_id: this._resolve_uniq_route_id(item),
         };
       });
   }

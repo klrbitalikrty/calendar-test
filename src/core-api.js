@@ -2,8 +2,9 @@ const { default: axios } = require("axios");
 const { SearchModel } = require("./models/search.model");
 
 class CoreApi {
-  constructor(url) {
+  constructor(url, cache) {
     this.url = url;
+    this.cache = cache;
     this._init_axios();
   }
 
@@ -18,6 +19,13 @@ class CoreApi {
     });
   }
   async search(dto) {
+    const cache_key = this.cache?.build_key ? this.cache.build_key(dto) : null;
+    if (cache_key && this.cache?.get_json) {
+      const cached = await this.cache.get_json(cache_key);
+      if (cached?.items && Array.isArray(cached.items)) {
+        return new SearchModel(cached.items);
+      }
+    }
     const response = await this._axios.get("/api/booking/search", {
       params: {
         from_city_id: dto.origin_city_id,
@@ -27,6 +35,9 @@ class CoreApi {
         currency_id: 1,
       },
     });
+    if (cache_key && this.cache?.set_json) {
+      await this.cache.set_json(cache_key, { items: response.data.items });
+    }
     return new SearchModel(response.data.items);
   }
 }
